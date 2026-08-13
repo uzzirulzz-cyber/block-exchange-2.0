@@ -1,32 +1,178 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// BlockExchange Ultra — Prisma schema (Neon PostgreSQL)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  uid             String   @unique
+  email           String   @unique
+  name            String
+  role            Role     @default(CUSTOMER)
+  passwordHash    String?
+  balance         Float    @default(0)
+  frozenFunds     Float    @default(0)
+  vipLevel        Int      @default(1)
+  phone           String?
+  country         String?
+  kycStatus       KycStatus @default(UNVERIFIED)
+  status          UserStatus @default(ACTIVE)
+  walletLocked    Boolean  @default(false)
+  mustChangePassword Boolean @default(false)
+  invitationCode  String?
+  linkedSubAgentId String?
+  registeredAt    DateTime @default(now())
+  lastLoginAt     DateTime?
+
+  trades         Trade[]
+  transactions   Transaction[]
+  notifications  Notification[]
+
+  @@index([role])
+  @@index([linkedSubAgentId])
 }
 
-model Post {
-  id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Trade {
+  id          String   @id @default(cuid())
+  userId      String
+  userEmail   String?
+  userName    String?
+  symbol      String
+  direction   Direction
+  duration    Int
+  amount      Float
+  entryPrice  Float
+  exitPrice   Float?
+  payoutRate  Float
+  profit      Float?
+  status      TradeStatus @default(ACTIVE)
+  result      TradeResult?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  settledAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([symbol])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  userId      String
+  userEmail   String?
+  userName    String?
+  type        TxType
+  amount      Float
+  method      String?
+  status      TxStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  body        String
+  type        NotificationType @default(info)
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
+model WatchlistItem {
+  id          String   @id @default(cuid())
+  userId      String
+  symbol      String
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, symbol])
+  @@index([userId])
+}
+
+model SupportMessage {
+  id          String   @id @default(cuid())
+  userId      String
+  senderRole  Role
+  text        String
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+enum Role {
+  CUSTOMER
+  SUB_AGENT
+  SUPER_ADMIN
+}
+
+enum KycStatus {
+  VERIFIED
+  PENDING
+  UNVERIFIED
+}
+
+enum UserStatus {
+  ACTIVE
+  FROZEN
+  SUSPENDED
+}
+
+enum Direction {
+  UP
+  DOWN
+}
+
+enum TradeStatus {
+  ACTIVE
+  SETTLED
+  CANCELLED
+}
+
+enum TradeResult {
+  WIN
+  LOSE
+  DRAW
+}
+
+enum TxType {
+  DEPOSIT
+  WITHDRAW
+  TRADE_PROFIT
+  TRADE_LOSS
+  ADMIN_ADJUST
+}
+
+enum TxStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+enum NotificationType {
+  info
+  success
+  warning
+  error
 }
