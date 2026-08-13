@@ -15,7 +15,7 @@ export const SEEDED_SUB_AGENTS: { email: string; code: string; name: string }[] 
 export const SUPER_ADMIN_USER: AuthUser = {
   id: 'admin-001',
   uid: 'ADM-889900',
-  email: 'support@blockexchange',
+  email: 'trademanager@trade.com',
   name: 'BlockExchange Super Admin',
   role: 'SUPER_ADMIN',
   balance: 999999,

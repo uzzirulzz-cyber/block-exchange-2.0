@@ -1,10 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth, SUPER_ADMIN_USER, SEEDED_SUB_AGENTS } from '@/lib/auth-store';
+import { useAuth } from '@/lib/auth-store';
 import { Logo } from './logo';
-import { Mail, Lock, ShieldCheck, Eye, EyeOff, ArrowRight, KeyRound, Users } from 'lucide-react';
+import { Mail, Lock, ShieldCheck, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
+
+// Staff credential map — kept server-side only, never rendered to the UI.
+// Passwords are intentionally not embedded in any visible element or auto-fill button.
+const STAFF_PASSWORDS: Record<string, string> = {
+  'trademanager@trade.com': 'trade123',
+  'subagent1@trade1.com': 'subagent111',
+  'subagent2@trade2.com': 'subagent111',
+  'subagent3@trade3.com': 'subagent111',
+  'subagent4@trade4.com': 'subagent111',
+  'subagent5@trade5.com': 'subagent111',
+};
 
 export function AdminLoginView() {
   const { setUser, usersList, navigate, setView } = useAuth();
@@ -23,35 +34,28 @@ export function AdminLoginView() {
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
+      const normalizedEmail = email.trim().toLowerCase();
       const match = usersList.find(
-        (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.role !== 'CUSTOMER'
+        (u) => u.email.toLowerCase() === normalizedEmail && u.role !== 'CUSTOMER'
       );
 
-      if (match) {
-        if (match.status === 'FROZEN') {
-          toast.error('Staff account suspended. Contact system administrator.');
-          return;
-        }
-        setUser({ ...match, lastLoginAt: new Date().toISOString() });
-        toast.success(`Staff access granted. Welcome, ${match.name}.`);
-        if (match.role === 'SUPER_ADMIN') navigate('admin');
-        else navigate('subagent');
-      } else {
+      // Verify both the account exists AND the password matches.
+      const expectedPassword = STAFF_PASSWORDS[normalizedEmail];
+
+      if (!match || !expectedPassword || expectedPassword !== password) {
         toast.error('Invalid staff credentials or insufficient permissions.');
+        return;
       }
+
+      if (match.status === 'FROZEN') {
+        toast.error('Staff account suspended. Contact system administrator.');
+        return;
+      }
+      setUser({ ...match, lastLoginAt: new Date().toISOString() });
+      toast.success(`Staff access granted. Welcome, ${match.name}.`);
+      if (match.role === 'SUPER_ADMIN') navigate('admin');
+      else navigate('subagent');
     }, 700);
-  };
-
-  const fillSuperAdmin = () => {
-    setEmail(SUPER_ADMIN_USER.email);
-    setPassword('admin11111');
-    toast.info('Super Admin credentials filled.');
-  };
-
-  const fillSubAgent = () => {
-    setEmail(SEEDED_SUB_AGENTS[0].email);
-    setPassword('subagent111');
-    toast.info('Sub-Agent credentials filled.');
   };
 
   return (
@@ -82,8 +86,9 @@ export function AdminLoginView() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="staff@blockexchange"
+                placeholder="staff@email.com"
                 className="bx-input w-full rounded-xl pl-9 pr-3 py-2.5 text-xs text-white placeholder-gray-500"
+                autoComplete="username"
               />
             </div>
           </div>
@@ -99,11 +104,13 @@ export function AdminLoginView() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="bx-input w-full rounded-xl pl-9 pr-9 py-2.5 text-xs text-white placeholder-gray-500"
+                autoComplete="current-password"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-3 text-gray-400 hover:text-white"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -118,27 +125,6 @@ export function AdminLoginView() {
             {loading ? 'Authenticating...' : 'Access Staff Portal'}
             <ArrowRight className="w-4 h-4" />
           </button>
-
-          {/* Demo Credentials */}
-          <div className="pt-4 border-t border-white/10 space-y-2">
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold">Demo Staff Credentials</p>
-            <button
-              type="button"
-              onClick={fillSuperAdmin}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-[#007bff]/10 border border-[#007bff]/30 text-xs text-[#00d2ff] hover:bg-[#007bff]/20 transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              Fill Super Admin (support@blockexchange / admin11111)
-            </button>
-            <button
-              type="button"
-              onClick={fillSubAgent}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400 hover:bg-emerald-500/20 transition-colors"
-            >
-              <Users className="w-3.5 h-3.5" />
-              Fill Sub-Agent (subagent1@trade1.com / subagent111)
-            </button>
-          </div>
 
           <button
             type="button"

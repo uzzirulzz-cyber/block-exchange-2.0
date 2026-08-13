@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   Check,
-  KeyRound,
   ArrowRight,
   Sparkles,
 } from 'lucide-react';
@@ -89,18 +88,22 @@ export function AuthView({ initialMode = 'login' }: AuthViewProps) {
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
-      const match = usersList.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      const normalizedEmail = email.trim().toLowerCase();
+      const match = usersList.find((u) => u.email.toLowerCase() === normalizedEmail);
 
       if (match) {
+        // Staff accounts cannot log in through the customer form — they must use the Staff Portal.
+        if (match.role === 'SUPER_ADMIN' || match.role === 'SUB_AGENT') {
+          toast.error('Staff accounts must sign in via the Staff Portal.');
+          return;
+        }
         if (match.status === 'FROZEN') {
           toast.error('Your account is currently frozen. Contact support.');
           return;
         }
         setUser({ ...match, lastLoginAt: new Date().toISOString() });
         toast.success(`Welcome back, ${match.name}!`);
-        if (match.role === 'SUPER_ADMIN') navigate('admin');
-        else if (match.role === 'SUB_AGENT') navigate('subagent');
-        else navigate('trade');
+        navigate('trade');
       } else {
         const newCust = {
           id: `user-${Date.now()}`,
@@ -182,12 +185,6 @@ export function AuthView({ initialMode = 'login' }: AuthViewProps) {
       toast.success(`Registration successful! Welcome to BlockExchange Ultra, ${newUser.name}.`);
       navigate('trade');
     }, 800);
-  };
-
-  const handleQuickAdminLogin = () => {
-    setEmail('support@blockexchange');
-    setPassword('admin11111');
-    toast.info('Super Admin credentials filled. Click Log In.');
   };
 
   return (
@@ -295,17 +292,6 @@ export function AuthView({ initialMode = 'login' }: AuthViewProps) {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-gray-400 pt-1">
-                <button
-                  type="button"
-                  onClick={handleQuickAdminLogin}
-                  className="text-[#00d2ff] hover:underline flex items-center gap-1 font-semibold"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  Fill Demo Super Admin Creds
-                </button>
               </div>
 
               <button
